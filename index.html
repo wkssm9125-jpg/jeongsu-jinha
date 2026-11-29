@@ -22,7 +22,7 @@
   </script>
   <meta name="theme-color" content="#000000" />
   <!-- 화면 버전: 올릴 때마다 반드시 더 큰 값으로 (서비스워커가 이 값으로 새/옛 버전을 구분) -->
-  <meta name="jj-version" content="202611100346" />
+  <meta name="jj-version" content="202611291224" />
   <!-- 홈 화면에 추가하면 앱처럼 전체화면으로 열린다 (iOS는 이렇게 설치해야 웹 푸시 알림도 받을 수 있다) -->
   <link rel="manifest" href="./manifest.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1702,7 +1702,11 @@ html:not(.unlocked) body > *:not(.lock-screen):not(script) { visibility:hidden; 
 [data-theme="tron"] .bucket-item { background:rgba(0,229,255,.05) !important; border-left:2px solid rgba(0,229,255,.35) !important; transition:background .2s, box-shadow .2s; }
 [data-theme="tron"] .bucket-checkbox { border:1px solid var(--tron-cyan) !important; box-shadow:0 0 6px rgba(0,229,255,.5); }
 [data-theme="tron"] .bucket-item.done .bucket-checkbox { background:var(--tron-cyan) !important; color:#02060b !important; box-shadow:0 0 12px var(--tron-cyan); }
-[data-theme="tron"] .note-item { background:rgba(255,138,31,.07) !important; border-left:2px solid var(--tron-orange) !important; animation:tronRez .5s ease-out both; }
+/* ⚠ 트론 등장 애니메이션은 채움을 backwards 로만 둔다 (2026-11-29).
+   both/forwards 로 두면 끝난 뒤에도 transform:matrix(1,0,0,1,0,0)·filter:brightness(1) 이 계속 남아서
+   ① 그 안의 position:fixed(키보드 올라올 때 채팅창 고정)가 화면이 아니라 이 상자 기준이 돼 입력칸이 키보드에 가리고
+   ② 바텀시트를 손가락으로 끌어도(인라인 transform) 애니메이션 값이 이겨서 안 움직였다. */
+[data-theme="tron"] .note-item { background:rgba(255,138,31,.07) !important; border-left:2px solid var(--tron-orange) !important; animation:tronRez .5s ease-out backwards; }
 [data-theme="tron"] .note-item.blue { background:rgba(0,229,255,.07) !important; border-left-color:var(--tron-cyan) !important; }
 @keyframes tronRez { 0%{ opacity:0; transform:scaleY(.2); filter:brightness(3) } 60%{ opacity:1; transform:scaleY(1.03); filter:brightness(1.6) } 100%{ transform:none; filter:none } }
 
@@ -1715,13 +1719,13 @@ html:not(.unlocked) body > *:not(.lock-screen):not(script) { visibility:hidden; 
 [data-theme="tron"] .memory-card { transition:transform .2s, box-shadow .2s; }
 [data-theme="tron"] .memory-card:active { transform:scale(.98); box-shadow:0 0 22px rgba(0,229,255,.5) !important; }
 [data-theme="tron"] .memory-card img { filter:saturate(1.05) contrast(1.05); }
-[data-theme="tron"] .apple-modal { animation:tronRez .35s ease-out both; }
+[data-theme="tron"] .apple-modal { animation:tronRez .35s ease-out backwards; }
 [data-theme="tron"] .modal-title { font-family:var(--tron-font); color:#bff8ff; text-shadow:0 0 8px rgba(0,229,255,.8); }
 [data-theme="tron"] .lock-screen { background:radial-gradient(120% 60% at 50% 70%, rgba(0,229,255,.18), transparent 60%), #02060b !important; }
 [data-theme="tron"] .apple-toast { border:1px solid var(--tron-cyan) !important; box-shadow:0 0 18px rgba(0,229,255,.45) !important; background:rgba(2,14,22,.92) !important; font-family:var(--tron-font); }
 
 /* ---- 화면 전환: 디지털 재구성(de-rez) 효과 ---- */
-[data-theme="tron"] .page-view.active { animation:tronPageIn .55s cubic-bezier(.2,.8,.2,1) both; }
+[data-theme="tron"] .page-view.active { animation:tronPageIn .55s cubic-bezier(.2,.8,.2,1) backwards; }
 @keyframes tronPageIn {
   0%{ opacity:0; transform:translateY(14px) scaleY(.97); filter:brightness(2.4) saturate(0) }
   40%{ opacity:.8; filter:brightness(1.6) }
@@ -3283,10 +3287,12 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
 
     // 추억(사진첩)은 사진이 base64가 아니라 가벼운 URL이라 로컬에 그대로 캐시해도 부담 없다.
     // 사이트를 열자마자 이 캐시로 즉시 화면을 채우고, 그 사이 백그라운드로 최신 데이터를 가져와 덮어쓴다(0초 체감).
+    // 아직 올리는 중인 기기 안 미리보기 주소 (예전 data: 글자 주소 + 지금 쓰는 blob: 파일 주소)
+    function isLocalPreviewUrl(u) { u = String(u || ''); return u.startsWith('data:') || u.startsWith('blob:'); }
     function saveMemoriesCache() {
       // 업로드 중인 미리보기(사진 원본을 글자로 바꾼 data: 주소, 장당 수 MB)는 저장하지 않는다.
       // 저장공간(약 5MB)이 꽉 차면 채팅·쪽지 저장까지 실패할 수 있다.
-      const light = GLOBAL_MEMORIES.filter(it => !(it.media || []).some(m => String(m.url || '').startsWith('data:') || String(m.thumbUrl || '').startsWith('data:')));
+      const light = GLOBAL_MEMORIES.filter(it => !(it.media || []).some(m => isLocalPreviewUrl(m.url) || isLocalPreviewUrl(m.thumbUrl)));
       try { localStorage.setItem(MEMORIES_CACHE_KEY, JSON.stringify(light)); } catch(e) {}
     }
     function loadMemoriesCache() {
@@ -3499,7 +3505,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
         periods: getPeriods(),
         cycleLogs: getCycleLogs(),
         cycleSettings: getCycleSettings(),
-        chatMessages: JSON.parse(localStorage.getItem("couple_chat") || "[]"),
+        chatMessages: chatForSync(),
         chatReadReceipts: JSON.parse(localStorage.getItem("couple_chat_read") || "{}")
       };
     }
@@ -3526,13 +3532,92 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       const d = JSON.parse(localStorage.getItem(DELETED_KEY) || 'null');
       if (d) { (d.n || []).forEach(x => __deletedNotes.add(x)); (d.b || []).forEach(x => __deletedBuckets.add(x)); (d.e || []).forEach(x => __deletedEvents.add(x)); (d.p || []).forEach(x => __deletedPeriods.add(x)); }
     } catch (e) {}
+    // 🛠 2026-11-29 이 기기 저장공간(약 5MB) 아끼기
+    //  · 예전엔 "서버와 맞춘 상태" 기준점(jj_last_synced)에 채팅 전체·대표 사진(base64)까지 통째로 한 벌 더 저장해서
+    //    같은 데이터가 두 번씩 자리를 차지했다. 기준점은 "바뀌었나" 비교에만 쓰므로 채팅은 짧은 지문(해시)만,
+    //    비교하지 않는 기기별 값(테마·대표 사진)은 아예 저장하지 않는다.
+    //  · 채팅은 이 기기에 최근 CHAT_LOCAL_MAX 개만 둔다 (예전 대화는 "이전 대화 더 보기"로 서버에서 받는다).
+    //    예전엔 계속 쌓이다가 공간이 차면 메시지 보내기가 오류로 멈출 수 있었다.
+    const CHAT_LOCAL_MAX = 2000;
+    const BASELINE_DIGEST = { chatMessages: 1 };
+    function __digest(s) {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+      return '#' + s.length + ':' + (h >>> 0).toString(36);
+    }
+    function isDigest(v) { return typeof v === 'string' && /^#\d+:[0-9a-z]+$/.test(v); }
+    // 기준점에 넣을 값: 채팅은 지문, 나머지는 복사본
+    function baseVal(k, v) {
+      if (v === undefined) return undefined;
+      if (BASELINE_DIGEST[k]) return isDigest(v) ? v : __digest(JSON.stringify(v));
+      return JSON.parse(JSON.stringify(v));
+    }
+    // 다시 받을 수 있는 캐시를 비워 자리를 만든다 (지금 추억 캐시 말고 예전 버전 캐시는 언제든 지워도 됨)
+    function freeLocalSpace(alsoCurrentCache) {
+      try {
+        const drop = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && /^couple_memories_cache/.test(k) && (alsoCurrentCache || k !== 'couple_memories_cache_v8')) drop.push(k);
+        }
+        drop.forEach(k => localStorage.removeItem(k));
+        return drop.length > 0;
+      } catch (e) { return false; }
+    }
+    // 채팅을 이 기기에 저장 (최근 것만 · 공간이 모자라면 캐시를 비우고 더 줄여서 다시 시도 · 절대 오류를 던지지 않는다)
+    function saveChatLocal(list) {
+      let keep = Array.isArray(list) ? list : [];
+      const steps = [CHAT_LOCAL_MAX, 1000, 500, 300];
+      for (let i = 0; i < steps.length; i++) {
+        if (keep.length > steps[i]) keep = keep.slice(-steps[i]);
+        const s = JSON.stringify(keep);
+        try { if (localStorage.getItem('couple_chat') !== s) localStorage.setItem('couple_chat', s); return true; }
+        catch (e) { freeLocalSpace(i > 0); }
+      }
+      console.warn('[chat] 이 기기 저장공간이 가득 차 채팅을 기기에 저장하지 못했어요 (서버 전송은 계속)');
+      return false;
+    }
+    // 서버로 보낼 채팅: 기기에 저장된 것 + (공간이 모자라 기기에 못 적은) 아직 전송 중인 내 메시지
+    function chatForSync() {
+      let list;
+      try { list = JSON.parse(localStorage.getItem('couple_chat') || '[]'); } catch (e) { list = []; }
+      try {
+        if (__pendingChatIds.size) {
+          const ids = new Set(list.map(m => m && m.id));
+          const extra = chatMessages.filter(m => m && m.id && __pendingChatIds.has(m.id) && !ids.has(m.id));
+          if (extra.length) list = list.concat(extra).sort((a, b) => (a.time || 0) - (b.time || 0));
+        }
+      } catch (e) {}
+      return list;
+    }
     function persistSynced() { try { localStorage.setItem('jj_last_synced', JSON.stringify(__lastSynced)); } catch (e) {} }
-    function snapshotSynced() { try { __lastSynced = JSON.parse(JSON.stringify(getFullAppState())); persistSynced(); } catch (e) {} }
+    function snapshotSynced() {
+      try {
+        const full = getFullAppState(), b = {};
+        Object.keys(full).forEach(k => { if (!SYNC_LOCAL_ONLY[k]) b[k] = baseVal(k, full[k]); });
+        __lastSynced = b; persistSynced();
+      } catch (e) {}
+    }
     // 앱을 닫기 직전에 못 보낸 변경이 있으면 다음에 열 때 찾아서 보낼 수 있도록 기준점을 저장해 둔다
-    function loadSyncedBaseline() { try { const v = JSON.parse(localStorage.getItem('jj_last_synced') || 'null'); if (v && typeof v === 'object') { __lastSynced = v; return true; } } catch (e) {} return false; }
+    function loadSyncedBaseline() {
+      try {
+        const v = JSON.parse(localStorage.getItem('jj_last_synced') || 'null');
+        if (v && typeof v === 'object') {
+          // 예전 형식(채팅·대표 사진 통째) → 지문 형식으로 바꿔 자리를 돌려준다. 비교 결과는 그대로라 괜한 저장 요청이 생기지 않는다.
+          let migrated = false;
+          Object.keys(BASELINE_DIGEST).forEach(k => { if (k in v && !isDigest(v[k])) { v[k] = baseVal(k, v[k]); migrated = true; } });
+          Object.keys(SYNC_LOCAL_ONLY).forEach(k => { if (k in v) { delete v[k]; migrated = true; } });
+          __lastSynced = v;
+          if (migrated) persistSynced();
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
     function changedStateKeys(full) {
       if (!__lastSynced) return Object.keys(full).filter(k => !SYNC_LOCAL_ONLY[k]);
-      return Object.keys(full).filter(k => !SYNC_LOCAL_ONLY[k] && JSON.stringify(full[k]) !== JSON.stringify(__lastSynced[k]));
+      return Object.keys(full).filter(k => !SYNC_LOCAL_ONLY[k] &&
+        JSON.stringify(BASELINE_DIGEST[k] ? baseVal(k, full[k]) : full[k]) !== JSON.stringify(__lastSynced[k]));
     }
 
     function getAllQnAAnswers() {
@@ -3640,7 +3725,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
             if (!json || json.status !== 'success') throw new Error((json && json.message) || '서버 오류');
             __syncQueue.shift();
             __syncRetryCount = 0;
-            if (__lastSynced) { sentKeys.forEach(k => { __lastSynced[k] = JSON.parse(JSON.stringify(fullForBaseline[k])); }); persistSynced(); }
+            if (__lastSynced) { sentKeys.forEach(k => { __lastSynced[k] = baseVal(k, fullForBaseline[k]); }); persistSynced(); }
             sentDeletedNotes.forEach(id => __deletedNotes.delete(id));
             sentDeletedBuckets.forEach(t => __deletedBuckets.delete(t));
             sentDeletedEvents.forEach(id => __deletedEvents.delete(id));
@@ -3841,7 +3926,9 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
           const changed = (key, value) => {
             const next = typeof value === 'string' ? value : JSON.stringify(value);
             if (localStorage.getItem(key) === next) return false;
-            localStorage.setItem(key, next);
+            // 공간이 모자라 한 항목 저장이 실패해도 나머지(쪽지·채팅 등) 받아오기가 통째로 멈추지 않게
+            try { localStorage.setItem(key, next); }
+            catch (e) { freeLocalSpace(true); try { localStorage.setItem(key, next); } catch (e2) { console.warn('[sync] 저장공간 부족으로 기기에 못 적음:', key, e2); } }
             return true;
           };
 
@@ -3852,7 +3939,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
             cloud.memories.forEach(item => { item.category = normalizeCategory(item.category); });
             // 지금 올리는 중인 추억(미리보기 카드)은 서버 목록에 아직 없으니 사라지지 않게 앞에 붙여 둔다
             // (올리기가 막 끝난 것도 서버 사진 목록이 갱신될 때까지 최대 1분은 남겨 둔다)
-            const uploading = GLOBAL_MEMORIES.filter(it => ((it.media || []).some(m => String(m.url || '').startsWith('data:')) || (it._localUntil || 0) > Date.now()) && !cloud.memories.some(c => c.id === it.id));
+            const uploading = GLOBAL_MEMORIES.filter(it => ((it.media || []).some(m => isLocalPreviewUrl(m.url)) || (it._localUntil || 0) > Date.now()) && !cloud.memories.some(c => c.id === it.id));
             if (uploading.length) cloud.memories = uploading.concat(cloud.memories);
             const nextMem = JSON.stringify(cloud.memories);
             if (nextMem !== JSON.stringify(GLOBAL_MEMORIES)) {
@@ -3880,7 +3967,9 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
             if (typeof cloud.chatTotal === 'number') __chatTotal = cloud.chatTotal;
             chatExtras = m.extras;
             const nextChat = JSON.stringify(m.merged);
-            if (changed("couple_chat", m.merged) || nextChat !== JSON.stringify(chatMessages)) { localStorage.setItem("couple_chat", nextChat); loadChatMessages(); chatChanged = true; }
+            // 화면(메모리)에는 합친 목록 전체, 기기 저장에는 최근 CHAT_LOCAL_MAX 개만
+            if (nextChat !== JSON.stringify(chatMessages)) { chatMessages = m.merged; chatChanged = true; }
+            saveChatLocal(chatMessages);
           }
           if (cloud.chatReadReceipts && changed("couple_chat_read", cloud.chatReadReceipts)) {
             // 백엔드가 이미 기존 값과 병합(더 늦은 시각으로만 갱신)해서 보내주므로 그대로 덮어써도 안전하다
@@ -3921,7 +4010,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
             // (안 옮기면 다음 받아오기 때 그 항목이 '내가 바꾼 것'으로 잡혀 상대의 다음 변경이 영영 안 들어왔다)
             // 채팅은 내 못 보낸 메시지가 섞여 있을 수 있으므로 기준점을 옮기지 않는다.
             const full = getFullAppState();
-            KEEPABLE.forEach(k => { if (!keepLocal.has(k) && k in full) __lastSynced[k] = JSON.parse(JSON.stringify(full[k])); });
+            KEEPABLE.forEach(k => { if (!keepLocal.has(k) && k in full) __lastSynced[k] = baseVal(k, full[k]); });
             persistSynced();
           }
           if (!hasPendingSync()) setSyncStatus("synced", "동기화됨");
@@ -4750,19 +4839,26 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
         const url = URL.createObjectURL(file);
         const img = new Image();
         img.onload = () => {
+          let canvas = null;
+          // 아이폰 사파리는 캔버스 메모리 총량 한도가 있다(3072px 한 장 ≈ 50MB). 다 쓴 캔버스는 바로 0×0으로 돌려준다.
+          const release = () => { if (canvas) { canvas.width = 0; canvas.height = 0; canvas = null; } };
           try {
             const ratio = Math.min(1, maxWidth / img.naturalWidth, maxHeight / img.naturalHeight);
             const width = Math.max(1, Math.round(img.naturalWidth * ratio));
             const height = Math.max(1, Math.round(img.naturalHeight * ratio));
-            const canvas = document.createElement('canvas');
+            canvas = document.createElement('canvas');
             canvas.width = width; canvas.height = height;
             const ctx = canvas.getContext('2d');
+            if (!ctx) throw new Error('canvas unavailable'); // 한도를 넘으면 null 이 온다
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(img, 0, 0, width, height);
+            const out = canvas.toDataURL('image/jpeg', quality);
+            release();
             URL.revokeObjectURL(url);
-            resolve(canvas.toDataURL('image/jpeg', quality));
+            resolve(out);
           } catch (e) {
+            release();
             URL.revokeObjectURL(url);
             fileToBase64(file).then(resolve, () => resolve(''));
           }
@@ -4988,40 +5084,99 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
 
     // ⚡ 여러 장 업로드를 3개씩 동시에 보낸다 (예전엔 한 장씩 차례로라 10장이면 10배 걸렸다).
     //    서버가 "마지막 파일" 도착을 기준으로 마무리/알림을 처리할 수 있으므로, 맨 마지막 파일은 나머지가 다 끝난 뒤에 보낸다.
+    // 🛠 2026-11-29 "30장 올렸는데 4장만 저장" 수정:
+    //  · 예전엔 30장을 전부 3072px 글자(base64, 장당 3~4MB)로 먼저 바꿔 메모리에 쌓은 뒤 올렸다 → 아이폰 사파리가
+    //    메모리가 모자라 페이지를 새로 고치면 업로드가 거기서 끊겼다. 이제 "한 장 준비 → 올리기 → 버리기"를 동시에 3장만 한다.
+    //  · 서버가 실패를 돌려준 장은 조용히 빠지고 "모두 저장 완료"가 떴다 → 장마다 최대 3번 시도하고, 끝까지 실패한 장 수·이유를 알려 준다.
+    //  · 네트워크 오류가 두 번 나면 전체가 멈췄다 → 한 장이 실패해도 나머지는 계속 올린다.
+    //  · 화면이 꺼지거나 다른 앱으로 넘어가면(아이폰은 이때 요청을 끊는다) 돌아올 때까지 기다렸다가 이어서 올린다.
     const UPLOAD_CONCURRENCY = 3;
+    const UPLOAD_ATTEMPTS = 3;
     let __uploadsInProgress = 0;
-    async function uploadMediaBatch(prepared, opts) {
+    function waitUntilVisible() {
+      if (document.visibilityState !== 'hidden') return Promise.resolve();
+      return new Promise(res => {
+        const h = () => { if (document.visibilityState !== 'hidden') { document.removeEventListener('visibilitychange', h); res(); } };
+        document.addEventListener('visibilitychange', h);
+      });
+    }
+    // 올리는 동안 화면이 저절로 꺼지지 않게 (지원하는 기기만, 화면을 다시 켜면 다시 잡는다)
+    let __uploadWakeLock = null;
+    async function holdUploadWakeLock() {
+      if (__uploadsInProgress <= 0 || __uploadWakeLock || !navigator.wakeLock || document.visibilityState === 'hidden') return;
+      try {
+        __uploadWakeLock = await navigator.wakeLock.request('screen');
+        __uploadWakeLock.addEventListener('release', () => { __uploadWakeLock = null; });
+      } catch (e) { __uploadWakeLock = null; }
+    }
+    function releaseUploadWakeLock() {
+      if (__uploadsInProgress > 0 || !__uploadWakeLock) return;
+      try { __uploadWakeLock.release(); } catch (e) {}
+      __uploadWakeLock = null;
+    }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') holdUploadWakeLock(); });
+    function uploadFailSummary(errors) {
+      if (!errors.length) return '';
+      const e = errors[0].err;
+      return e ? describeError(e) : '알 수 없는 오류';
+    }
+    // files: 사용자가 고른 File 목록. 돌려주는 값: { results: [성공한 장의 media 또는 null], errors: [{ i, name, err }] }
+    async function uploadMediaBatch(files, opts) {
       const { folderId, title, date, indexOffset = 0, total, onEach } = opts;
-      const results = new Array(prepared.length).fill(null);
+      const results = new Array(files.length).fill(null);
+      const errors = [];
       let done = 0;
-      const postOnce = (i) => gasFetch(GAS_WEB_APP_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: "upload_single_media", folderId, title, date,
-          base64: prepared[i].base64, index: indexOffset + i, total, secret: APP_SECRET
-        })
-      }).then(r => r.json());
+      const postOnce = async (i, base64, type) => {
+        const res = await gasFetch(GAS_WEB_APP_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: "upload_single_media", folderId, title, date,
+            base64, index: indexOffset + i, total, secret: APP_SECRET
+          })
+        });
+        const j = await res.json();
+        if (!j || j.status !== 'success' || !j.url) throw new Error((j && j.message) || '서버가 파일을 저장하지 못했어요');
+        return { type: j.type || type, url: j.url, thumbUrl: j.thumbUrl || j.url, fileId: j.fileId };
+      };
       const uploadOne = async (i) => {
         registerLocalAction();
-        let upJson;
-        try { upJson = await postOnce(i); }
-        catch (e) { await new Promise(r => setTimeout(r, 1500)); upJson = await postOnce(i); } // 네트워크가 잠깐 끊긴 경우 한 번 더
-        if (upJson && upJson.status === 'success' && upJson.url) {
-          results[i] = { type: upJson.type || prepared[i].type, url: upJson.url, thumbUrl: upJson.thumbUrl || upJson.url, fileId: upJson.fileId };
-        }
+        let lastErr = null;
+        try {
+          await waitUntilVisible();
+          let prepared = await prepareMediaFile(files[i]);
+          if (!prepared.base64) throw new Error('사진을 읽지 못했어요');
+          for (let a = 0; a < UPLOAD_ATTEMPTS && !results[i]; a++) {
+            if (a > 0) await new Promise(r => setTimeout(r, a === 1 ? 1500 : 5000));
+            await waitUntilVisible();
+            registerLocalAction();
+            try { results[i] = await postOnce(i, prepared.base64, prepared.type); }
+            catch (e) { lastErr = e; console.warn('[upload] ' + (i + 1) + '번째 파일 ' + (a + 1) + '차 실패:', e); }
+          }
+          prepared = null; // 다 올린 글자 데이터는 바로 버린다 (메모리)
+        } catch (e) { lastErr = e; }
+        if (!results[i]) errors.push({ i, name: files[i] && files[i].name, err: lastErr });
         done++;
         if (onEach) onEach(done, i, results[i]);
       };
-      const head = prepared.map((_, i) => i).slice(0, -1);
+      const head = files.map((_, i) => i).slice(0, -1);
       let cursor = 0;
       const worker = async () => { while (cursor < head.length) { const i = head[cursor++]; await uploadOne(i); } };
       __uploadsInProgress++;
+      holdUploadWakeLock();
       try {
         await Promise.all(Array.from({ length: Math.min(UPLOAD_CONCURRENCY, head.length) }, worker));
-        if (prepared.length > 0) await uploadOne(prepared.length - 1);
-      } finally { __uploadsInProgress--; }
-      return results;
+        if (files.length > 0) await uploadOne(files.length - 1);
+      } finally { __uploadsInProgress--; releaseUploadWakeLock(); }
+      if (errors.length) console.error('[upload] 실패한 파일:', errors);
+      return { results, errors };
+    }
+    // 업로드 중 미리보기: 사진을 글자(base64)로 바꾸지 않고 파일을 가리키는 가벼운 blob: 주소만 쓴다
+    function localPreviewMedia(files) {
+      return files.map(f => { const u = URL.createObjectURL(f); return { type: isVideoFile(f) ? 'video' : 'image', url: u, thumbUrl: u }; });
+    }
+    function revokePreviewMedia(list) {
+      (list || []).forEach(m => { if (m && isLocalPreviewUrl(m.url)) { try { URL.revokeObjectURL(m.url); } catch (e) {} } });
     }
     // 업로드 중에 창을 닫으려고 하면 한 번 묻는다 (닫으면 업로드가 중간에 끊김)
     window.addEventListener('beforeunload', (e) => {
@@ -5073,17 +5228,10 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
           folderUrl: driveAlbumUrl()
         };
 
+        // 0초 낙관적 UI: 로컬 미리보기(blob: 주소, 메모리 거의 안 씀)로 즉시 카드 표시
+        const previews = localPreviewMedia(selectedFiles);
         try {
-          const prepared = [];
-          for (let i = 0; i < totalFiles; i++) {
-            registerLocalAction();
-            const pct = Math.round((i / totalFiles) * 20);
-            updateUploadProgress(pct, `${isVideoFile(selectedFiles[i]) ? '동영상' : '사진'} 준비 중 (${i + 1}/${totalFiles})...`);
-            prepared.push(await prepareMediaFile(selectedFiles[i]));
-          }
-
-          // 0초 낙관적 UI: 로컬 미리보기로 즉시 카드 표시
-          newItem.media = prepared.map(p => ({ type: p.type, url: p.base64, thumbUrl: p.base64 }));
+          newItem.media = previews.slice();
           GLOBAL_MEMORIES.unshift(newItem);
           renderMemories();
 
@@ -5110,29 +5258,48 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
           newItem.folderUrl = prepJson.folderUrl || driveAlbumUrl();
           newItem.id = "drive-" + targetFolderId;
 
-          updateUploadProgress(20, `드라이브 저장 중 20% (0/${totalFiles})`);
-          await uploadMediaBatch(prepared, {
+          updateUploadProgress(10, `드라이브 저장 중 10% (0/${totalFiles})`);
+          const { results, errors } = await uploadMediaBatch(selectedFiles, {
             folderId: targetFolderId, title, date: formattedDate, indexOffset: 0, total: totalFiles,
             onEach: (done, i, media) => {
               if (media) newItem.media[i] = media;
-              const currentPct = 20 + Math.round((done / totalFiles) * 80);
+              const currentPct = 10 + Math.round((done / totalFiles) * 90);
               updateUploadProgress(currentPct, `드라이브 저장 중 ${currentPct}% (${done}/${totalFiles})`);
             }
           });
 
+          // 실제로 드라이브에 들어간 것만 남긴다 (못 올린 장의 미리보기는 새로 고치면 어차피 사라진다)
+          newItem.media = results.filter(Boolean);
+          revokePreviewMedia(previews);
+          const okCount = newItem.media.length;
           newItem._localUntil = Date.now() + 60000;
+          if (okCount === 0) {
+            const idx = GLOBAL_MEMORIES.indexOf(newItem);
+            if (idx > -1) GLOBAL_MEMORIES.splice(idx, 1);
+          }
           renderMemories();
           syncToCloud();
-          updateUploadProgress(100, `✨ 업로드 완료!`, true);
-          showToast(`[${title}] ${totalFiles}개 파일 모두 드라이브에 저장 완료!`, '🎉');
+          if (!errors.length) {
+            updateUploadProgress(100, `✨ 업로드 완료!`, true);
+            showToast(`[${title}] ${totalFiles}개 파일 모두 드라이브에 저장 완료!`, '🎉');
+          } else if (okCount > 0) {
+            updateUploadProgress(100, `⚠️ ${totalFiles}개 중 ${okCount}개만 저장`, true);
+            showToast(`[${title}] ${totalFiles}개 중 ${okCount}개 저장, ${errors.length}개는 못 올렸어요 (${uploadFailSummary(errors)}). 추억 수정에서 빠진 것만 다시 추가해 주세요.`, '⚠️', 10000);
+          } else {
+            updateUploadProgress(0, `⚠️ 업로드 실패`, true);
+            showToast(`업로드 실패: ${uploadFailSummary(errors)}`, '⚠️', 8000);
+          }
         } catch (err) {
           console.error('[saveNewMemory] 업로드 실패:', err); // 크롬 개발자도구 Console 탭에서 정확한 원인 확인 가능
-          if (!folderCreated) {
+          revokePreviewMedia(previews);
+          // 미리보기 주소는 방금 지웠으니 카드에서도 뺀다 (드라이브에 들어간 것만 남김)
+          newItem.media = (newItem.media || []).filter(m => m && !isLocalPreviewUrl(m.url));
+          if (!folderCreated || newItem.media.length === 0) {
             // 드라이브에 아무것도 저장되지 못한 경우에만 낙관적으로 추가했던 카드를 되돌림
             const idx = GLOBAL_MEMORIES.indexOf(newItem);
             if (idx > -1) GLOBAL_MEMORIES.splice(idx, 1);
-            renderMemories();
           }
+          renderMemories();
           updateUploadProgress(0, `⚠️ 업로드 실패`, true);
           showToast(`업로드 실패: ${describeError(err)}`, '⚠️', 7000);
         }
@@ -5225,18 +5392,11 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       showToast(`[${title}] 수정 내용을 드라이브에 동기화합니다...`, '⏳');
       updateUploadProgress(0, `수정 준비 중...`);
 
+      // 새로 추가한 파일만 올린다 (남긴 파일은 손대지 않음). 압축은 올리기 직전에 한 장씩 (메모리)
+      const newMediaPreview = localPreviewMedia(newlySelectedFiles);
       (async () => {
         try {
-          // 1. 새로 추가한 파일만 압축/인코딩 (남긴 파일은 손대지 않음 → 훨씬 빠름)
-          const prepared = [];
-          for (let i = 0; i < newlySelectedFiles.length; i++) {
-            registerLocalAction();
-            updateUploadProgress(10, `새 파일 준비 중 (${i + 1}/${newlySelectedFiles.length})...`);
-            prepared.push(await prepareMediaFile(newlySelectedFiles[i]));
-          }
-
           // 2. 화면 즉각 갱신 (0초 반응): 남긴 미디어 + 새 파일 로컬 미리보기
-          const newMediaPreview = prepared.map(p => ({ type: p.type, url: p.base64, thumbUrl: p.base64 }));
           const itemIdx = GLOBAL_MEMORIES.findIndex(m => m.id === id);
           if (itemIdx !== -1) {
             GLOBAL_MEMORIES[itemIdx].title = title;
@@ -5264,7 +5424,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
               category: getCategoryName(category),
               date: formattedDate,
               desc: desc,
-              total: keptMedia.length + prepared.length,
+              total: keptMedia.length + newlySelectedFiles.length,
               actor: currentSender,
               secret: APP_SECRET
             })
@@ -5293,8 +5453,8 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
           }
 
           // 5. 새로 추가된 파일만 순차 업로드 (남긴 파일은 재업로드하지 않음)
-          const totalNew = prepared.length;
-          const uploadedResults = await uploadMediaBatch(prepared, {
+          const totalNew = newlySelectedFiles.length;
+          const { results: uploadedResults, errors: uploadErrors } = await uploadMediaBatch(newlySelectedFiles, {
             folderId: targetFolderId, title, date: formattedDate, indexOffset: keptMedia.length, total: keptMedia.length + totalNew,
             onEach: (done) => {
               const currentPct = 40 + Math.round((done / totalNew) * 60);
@@ -5302,6 +5462,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
             }
           });
           const uploadedMedia = uploadedResults.filter(Boolean); // 선택한 순서 그대로
+          revokePreviewMedia(newMediaPreview);
 
           const finalIdx = GLOBAL_MEMORIES.findIndex(m => m.id === finalId);
           if (finalIdx !== -1) {
@@ -5310,10 +5471,20 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
 
           renderMemories();
           syncToCloud();
-          updateUploadProgress(100, `✨ 수정 완료!`, true);
-          showToast(`[${title}] 수정 내용이 드라이브에 동기화되었습니다!`, '🎉');
+          if (!uploadErrors.length) {
+            updateUploadProgress(100, `✨ 수정 완료!`, true);
+            showToast(`[${title}] 수정 내용이 드라이브에 동기화되었습니다!`, '🎉');
+          } else {
+            updateUploadProgress(100, `⚠️ 새 파일 ${totalNew}개 중 ${uploadedMedia.length}개만 저장`, true);
+            showToast(`[${title}] 새 파일 ${totalNew}개 중 ${uploadedMedia.length}개 저장, ${uploadErrors.length}개는 못 올렸어요 (${uploadFailSummary(uploadErrors)}). 빠진 것만 다시 추가해 주세요.`, '⚠️', 10000);
+          }
         } catch(err) {
           console.error('[saveEditedMemory] 수정 실패:', err); // 크롬 개발자도구 Console 탭에서 정확한 원인 확인 가능
+          revokePreviewMedia(newMediaPreview);
+          { // 지운 미리보기 주소가 카드에 남지 않게
+            const it = GLOBAL_MEMORIES.find(m => (m.media || []).some(x => newMediaPreview.includes(x)));
+            if (it) { it.media = it.media.filter(x => !newMediaPreview.includes(x)); renderMemories(); }
+          }
           updateUploadProgress(0, `⚠️ 수정 실패`, true);
           showToast(`수정 실패: ${describeError(err)}`, '⚠️', 7000);
         }
@@ -6221,6 +6392,9 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
 
     function loadChatMessages() {
       try { chatMessages = JSON.parse(localStorage.getItem('couple_chat') || '[]'); } catch(e) { chatMessages = []; }
+      if (!Array.isArray(chatMessages)) chatMessages = [];
+      // 예전 버전이 끝없이 쌓아 둔 기록은 처음 열 때 한 번 최근 것만 남긴다 (예전 대화는 서버에 그대로 있음)
+      if (chatMessages.length > CHAT_LOCAL_MAX) { chatMessages = chatMessages.slice(-CHAT_LOCAL_MAX); saveChatLocal(chatMessages); }
     }
     function loadChatReadReceipts() {
       try { chatReadReceipts = JSON.parse(localStorage.getItem('couple_chat_read') || '{}'); } catch(e) { chatReadReceipts = {}; }
@@ -6250,7 +6424,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
             const ids = new Set(chatMessages.map(m => m.id));
             const add = j.messages.filter(m => m && m.id && !ids.has(m.id));
             chatMessages = add.concat(chatMessages).sort((a, b) => (a.time || 0) - (b.time || 0));
-            localStorage.setItem('couple_chat', JSON.stringify(chatMessages));
+            saveChatLocal(chatMessages);
             __chatRenderLimit += add.length;
           } else { __chatTotal = chatMessages.length; }
         } catch (e) { showToast('예전 대화를 불러오지 못했어요.', '⚠️'); }
@@ -6384,7 +6558,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       const msg = { id: 'c' + Date.now() + Math.random().toString(36).slice(2, 7), sender: currentSender, text, time: Date.now() };
       chatMessages.push(msg);
       __pendingChatIds.add(msg.id); // 서버 저장이 확인될 때까지 "전송 중" 표시
-      localStorage.setItem('couple_chat', JSON.stringify(chatMessages));
+      saveChatLocal(chatMessages);
       input.value = '';
       autoGrowChatInput(input);
       input.focus(); // 전송 버튼을 눌러도 키보드가 내려가지 않고 바로 이어서 칠 수 있게
@@ -6552,6 +6726,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
     if (!hasChosenIdentity() && isLoggedIn()) setTimeout(() => openIdentityModal(true), 600); // 처음 쓰는 기기면 먼저 누구 폰인지 고르게
     // 토큰이 바뀌었거나 주인이 바뀌었으면 서버 등록 갱신 — 첫 화면을 다 그린 뒤에 (알림을 켠 기기만 SDK를 받는다)
     setTimeout(() => ensurePushRegistration(false).catch(() => {}), 2000);
+    freeLocalSpace(false); // 예전 버전의 추억 캐시가 남아 있으면 정리 (지금 캐시는 그대로)
     loadChatMessages();
     loadChatReadReceipts();
     renderChatMessages();
