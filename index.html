@@ -22,7 +22,7 @@
   </script>
   <meta name="theme-color" content="#000000" />
   <!-- 화면 버전: 올릴 때마다 반드시 더 큰 값으로 (서비스워커가 이 값으로 새/옛 버전을 구분) -->
-  <meta name="jj-version" content="202611291224" />
+  <meta name="jj-version" content="202611292147" />
   <!-- 홈 화면에 추가하면 앱처럼 전체화면으로 열린다 (iOS는 이렇게 설치해야 웹 푸시 알림도 받을 수 있다) -->
   <link rel="manifest" href="./manifest.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -821,12 +821,15 @@ body[data-me="Her"] .identity-chip-dot { background:var(--chat-her); }
 .chat-messages { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; display:flex; flex-direction:column; gap:var(--sp-h); padding:var(--sp-3) var(--pad-x) var(--sp-2); }
 .chat-empty { margin:auto; text-align:center; padding:var(--sp-8) var(--sp-4); color:var(--text-tertiary); font-size:var(--fs-md); line-height:1.7; }
 .chat-older-wrap { display:flex; justify-content:center; padding:var(--sp-2) 0 var(--sp-1); }
-.chat-bubble-row { display:flex; margin-top:var(--sp-2); }
+.chat-bubble-row { display:flex; align-items:flex-end; gap:var(--sp-1); margin-top:var(--sp-2); }
 .chat-bubble-row.grouped { margin-top:var(--sp-h); }
 .chat-bubble-row.me { justify-content:flex-end; }
 .chat-bubble-row.them { justify-content:flex-start; }
-.chat-bubble-row > div { max-width:78%; display:flex; flex-direction:column; }
-.chat-bubble-row.me > div { align-items:flex-end; }
+.chat-bubble-row .chat-col { max-width:78%; display:flex; flex-direction:column; }
+.chat-bubble-row.me .chat-col { align-items:flex-end; }
+.chat-line { display:flex; align-items:flex-end; gap:var(--sp-1); max-width:100%; min-width:0; }
+.chat-line .chat-bubble { min-width:0; }
+.chat-side { font-size:var(--fs-2xs); color:var(--text-tertiary); white-space:nowrap; padding-bottom:3px; line-height:var(--lh-tight,1.2); }
 .chat-bubble { padding:var(--sp-2h) var(--sp-3); border-radius:var(--r-xl); font-size:var(--fs-base); line-height:var(--lh-normal); white-space:pre-wrap; }
 .chat-bubble-row.me .chat-bubble { border-bottom-right-radius:var(--r-xs); }
 .chat-bubble-row.them .chat-bubble { border-bottom-left-radius:var(--r-xs); }
@@ -841,6 +844,27 @@ body[data-me="Her"] .identity-chip-dot { background:var(--chat-her); }
 .chat-day-divider span { white-space:nowrap; padding:var(--sp-h) var(--sp-2h); border-radius:var(--r-full); background:var(--bg-glass); }
 .chat-bubble-row.pop-in { animation:bubblePop .28s var(--ease); transform-origin:bottom; }
 .chat-unread-badge { color:var(--accent-pink); font-weight:var(--fw-bold); }
+
+/* ---------- UX 2차 점검 반영 (2026-11) ---------- */
+/* 바텀시트 닫힘 모션: 버튼·ESC·뒤로가기로 닫을 때도 아래로 미끄러진다 (드래그 닫기는 자체 처리) */
+.modal-overlay.closing { display:flex; pointer-events:none; animation:fadeOut .22s var(--ease-std) forwards; }
+.modal-overlay.closing .apple-modal { animation:sheetDown .2s var(--ease) forwards; }
+.modal-overlay.active.closing { pointer-events:auto; animation:none; }   /* 닫는 중 다시 열면 원위치 */
+.modal-overlay.active.closing .apple-modal { animation:sheetUp .3s var(--ease); }
+@keyframes sheetDown { from { transform:translateY(0); opacity:1; } to { transform:translateY(100%); opacity:.5; } }
+@keyframes fadeOut { to { opacity:0; } }
+@keyframes memEnter { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+@media (prefers-reduced-motion: no-preference) {
+  /* 추억 카드 등장 스태거 */
+  .memory-card { animation:memEnter .34s var(--ease) backwards; animation-delay:var(--mem-d,0ms); }
+  /* 테마 전환 색 페이드 (움직임 최소 설정에서는 즉시 전환) */
+  html.theme-fading, html.theme-fading * { transition:background-color .32s ease, color .32s ease, border-color .32s ease, box-shadow .32s ease, fill .32s ease !important; }
+}
+/* 공통 확인/알림 시트 */
+#appAskSheet { z-index:var(--z-confirm); }
+#appAskMsg { white-space:pre-line; color:var(--text-primary); font-size:var(--fs-base); line-height:var(--lh-relaxed); margin-bottom:var(--sp-2); }
+#appAskSheet .apple-modal { max-width:420px; }
+.btn-modal-save.btn-danger { background:#e5484d; color:#fff; }
 .chat-input-area { flex-shrink:0; padding:var(--sp-2) var(--pad-x) var(--sp-3); border-top:var(--line); background:var(--bg-primary); }
 .chat-input-row { display:flex; gap:var(--sp-2); align-items:center; }
 .chat-input-row .note-textarea {
@@ -1035,8 +1059,8 @@ input[type="checkbox"], input[type="radio"] { accent-color:var(--accent-pink); w
 
 /* ---------- 3-17. 토스트 ---------- */
 .apple-toast {
-  position:fixed; top:calc(56px + env(safe-area-inset-top,0px)); left:50%;
-  transform:translate(-50%,-14px); opacity:0; visibility:hidden;
+  position:fixed; bottom:calc(var(--tabh, var(--tabbar-h)) + var(--sp-4)); left:50%;
+  transform:translate(-50%,14px); opacity:0; visibility:hidden;
   background:var(--modal-bg); border:var(--line); box-shadow:var(--el-2); color:var(--text-primary);
   padding:var(--sp-3) var(--sp-5); border-radius:var(--r-full); font-size:var(--fs-md); font-weight:var(--fw-bold);
   display:flex; align-items:center; gap:var(--sp-2); z-index:var(--z-toast);
@@ -1218,7 +1242,7 @@ footer.apple-footer { display:none; }
 
   .memories-container, .chat-container, .settings-container { max-width:none; padding-left:var(--pad-x); padding-right:var(--pad-x); }
   .chat-container { height:calc(var(--vvh, 100vh) - var(--navh, 52px)); }
-  .chat-bubble-row > div { max-width:min(72%, 560px); }
+  .chat-bubble-row .chat-col { max-width:min(72%, 560px); }
   html:not([data-album="mosaic"]):not([data-album="timeline"]) .memories-grid { grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:var(--sp-2); }
   [data-album="mosaic"] .memories-grid { columns:4; }
   .memories-top-action .btn-add-memory { flex:0 1 320px; }
@@ -1280,8 +1304,10 @@ footer.apple-footer { display:none; }
     position:fixed; left:0; right:0; top:0; z-index:var(--z-sidebar); margin:0 auto;
     height:var(--vvh, 100vh); max-height:none; transform:translateY(var(--vvo, 0px)); background:var(--bg-primary);
   }
-  body.kb-open .modal-overlay.active { top:0; bottom:auto; height:var(--vvh, 100vh); transform:translateY(var(--vvo, 0px)); }
-  body.kb-open .modal-overlay.active .apple-modal { max-height:var(--vvh, 90vh); }
+  body.kb-open .modal-overlay.active, body.kb-open .modal-overlay.closing { top:0; bottom:auto; height:var(--vvh, 100vh); transform:translateY(var(--vvo, 0px)); }
+  body.kb-open .modal-overlay.active .apple-modal, body.kb-open .modal-overlay.closing .apple-modal { max-height:var(--vvh, 90vh); }
+  /* 토스트는 하단에 뜨지만, 키보드가 열려 있으면 키보드·입력칸에 가리지 않게 보이는 영역 위쪽에 띄운다 */
+  body.kb-open .apple-toast { bottom:auto; top:calc(var(--vvo, 0px) + 56px); }
 }
 
 /* 사진 크게 보기 */
@@ -2377,6 +2403,18 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
     </div>
   </div>
 
+  <!-- 공통 확인/알림 시트 (브라우저 기본 alert·confirm 대체) -->
+  <div class="modal-overlay" id="appAskSheet" onclick="__appAskBackdrop(event)">
+    <div class="apple-modal" onclick="event.stopPropagation()">
+      <h3 class="modal-title" id="appAskTitle">확인</h3>
+      <p class="modal-desc" id="appAskMsg"></p>
+      <div class="modal-buttons">
+        <button type="button" class="btn-modal-cancel" id="appAskCancel" onclick="__appAskResolve(false)">취소</button>
+        <button type="button" class="btn-modal-save" id="appAskOk" onclick="__appAskResolve(true)">확인</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal 5: Lightbox Multi-Photo Slider Modal -->
   <div class="lightbox-overlay" id="lightboxModal" onclick="closeLightbox()">
     <div class="lightbox-content" onclick="event.stopPropagation()">
@@ -2880,10 +2918,10 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       const el = document.getElementById('settingsPasswordLabel');
       if (el) el.innerText = tokenUser() ? '🔑 내 비밀번호 변경' : '🔑 내 비밀번호 만들기';
     }
-    function onPasswordMenu() {
+    async function onPasswordMenu() {
       if (tokenUser()) { openPasswordModal(); return; }
       // 공용 토큰 기기 → 잠금 화면의 "처음 등록"으로 보내 내 비밀번호를 만들게 한다
-      if (!confirm('이제 정수·진하가 각자 비밀번호를 써요. 지금 내 비밀번호를 만들까요?')) return;
+      if (!await appConfirm('이제 정수·진하가 각자 비밀번호를 써요. 지금 내 비밀번호를 만들까요?', { title: '내 비밀번호 만들기', okText: '만들기' })) return;
       const me = hasChosenIdentity() ? currentSender : null;
       setAuthToken(''); disconnectRealtime();
       showLockScreen('', { user: me, register: true });
@@ -2895,8 +2933,8 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       setTimeout(() => showToast('이제 각자 비밀번호를 쓸 수 있어요 · 눌러서 만들기', '🔑', 7000, onPasswordMenu), 2500);
     }
 
-    function lockThisDevice() {
-      if (!confirm('이 기기를 잠글까요? 다시 들어오려면 비밀번호가 필요해요.')) return;
+    async function lockThisDevice() {
+      if (!await appConfirm('이 기기를 잠글까요? 다시 들어오려면 비밀번호가 필요해요.', { title: '기기 잠금', okText: '잠그기' })) return;
       setAuthToken('');
       disconnectRealtime();
       showLockScreen('');
@@ -2908,7 +2946,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       document.getElementById('passwordModal').classList.add('active');
     }
     function closePasswordModal() {
-      document.getElementById('passwordModal').classList.remove('active');
+      closeSheet(document.getElementById('passwordModal'));
     }
     async function submitPasswordChange() {
       const cur = document.getElementById('pwCurrent').value;
@@ -3105,10 +3143,10 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       updateSettingsBadge();
     }
     function closePushHistoryModal() {
-      document.getElementById('pushHistoryModal').classList.remove('active');
+      closeSheet(document.getElementById('pushHistoryModal'));
     }
     async function clearAllPushHistory() {
-      if (!confirm('알림 내역을 전부 지울까요?')) return;
+      if (!await appConfirm('알림 내역을 전부 지울까요?', { title: '알림 내역 삭제', okText: '전부 지우기', danger: true })) return;
       await clearPushHistoryDB();
       openPushHistoryModal();
     }
@@ -3209,16 +3247,16 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
     let fcmMessagingInstance = null;
     async function togglePushNotifications() {
       if (!isPushConfigured()) {
-        alert('아직 알림 기능 설정이 끝나지 않았어요. (Firebase 연동이 필요합니다)');
+        appAlert('아직 알림 기능 설정이 끝나지 않았어요. (Firebase 연동이 필요합니다)');
         return;
       }
       if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') {
         const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
         const standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
         if (isIOS && !standalone) {
-          alert('아이폰은 사파리에서 [공유 → 홈 화면에 추가]를 한 뒤,\n홈 화면의 앱 아이콘으로 열어야 알림을 켤 수 있어요.');
+          appAlert('아이폰은 사파리에서 [공유 → 홈 화면에 추가]를 한 뒤,\n홈 화면의 앱 아이콘으로 열어야 알림을 켤 수 있어요.');
         } else {
-          alert('이 브라우저(또는 이 화면)에서는 웹 푸시 알림을 사용할 수 없어요.\n실제 사이트 주소로 직접 열어서 시도해 주세요.');
+          appAlert('이 브라우저(또는 이 화면)에서는 웹 푸시 알림을 사용할 수 없어요.\n실제 사이트 주소로 직접 열어서 시도해 주세요.');
         }
         return;
       }
@@ -3328,6 +3366,58 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
         toast.classList.remove("show");
       }, durationMs);
     }
+
+    // 바텀시트를 닫을 때 아래로 미끄러지는 모션 (취소·닫기 버튼·ESC·뒤로가기 공통).
+    // 드래그로 이미 내려가는 중이거나(인라인 transform) 움직임 최소 설정이면 모션 없이 바로 닫는다.
+    function closeSheet(el) {
+      if (!el) return;
+      if (!el.classList.contains('active')) { el.classList.remove('active'); return; }
+      const sheet = el.querySelector('.apple-modal');
+      const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduce || !sheet || (sheet.style.transform && sheet.style.transform !== 'none')) {
+        el.classList.remove('active'); return;
+      }
+      el.classList.add('closing');
+      el.classList.remove('active');
+      let done = false;
+      const finish = () => { if (done) return; done = true; el.classList.remove('closing'); };
+      sheet.addEventListener('animationend', finish, { once: true });
+      setTimeout(finish, 320);
+    }
+
+    // 브라우저 기본 alert/confirm 대신 쓰는 앱 시트 (디자인 일관 + 시트 제스처·뒤로가기와 통일)
+    let __appAskResolver = null;
+    function appConfirm(message, opts) {
+      opts = opts || {};
+      return new Promise(resolve => {
+        const sheet = document.getElementById('appAskSheet');
+        if (!sheet) { resolve(!!(window.confirm && window.confirm(message))); return; }
+        if (__appAskResolver) { const r = __appAskResolver; __appAskResolver = null; try { r(false); } catch (e) {} }
+        document.getElementById('appAskTitle').textContent = opts.title || '확인';
+        document.getElementById('appAskMsg').textContent = message == null ? '' : String(message);
+        const okBtn = document.getElementById('appAskOk');
+        const cancelBtn = document.getElementById('appAskCancel');
+        okBtn.textContent = opts.okText || '확인';
+        okBtn.classList.toggle('btn-danger', !!opts.danger);
+        if (opts.alert) { cancelBtn.style.display = 'none'; }
+        else { cancelBtn.style.display = ''; cancelBtn.textContent = opts.cancelText || '취소'; }
+        __appAskResolver = resolve;
+        sheet.classList.remove('closing');
+        sheet.classList.add('active');
+        setTimeout(() => { try { okBtn.focus({ preventScroll: true }); } catch (e) {} }, 30);
+      });
+    }
+    function appAlert(message, opts) {
+      opts = opts || {};
+      return appConfirm(message, { title: opts.title || '알림', alert: true, okText: opts.okText || '확인' });
+    }
+    function __appAskResolve(val) {
+      const sheet = document.getElementById('appAskSheet');
+      const r = __appAskResolver; __appAskResolver = null;
+      if (sheet) closeSheet(sheet);
+      if (r) { try { r(val); } catch (e) {} }
+    }
+    function __appAskBackdrop(e) { __appAskResolve(false); }  // 배경 탭 = 취소
 
     // 오류 발생 시 개발자도구 없이도(특히 모바일에서) 원인을 바로 알 수 있도록 메시지를 짧게 요약
     // 사용자가 입력한 제목/메모/버킷리스트/쪽지 텍스트를 그대로 innerHTML에 꽂으면
@@ -3456,6 +3546,10 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
     const THEME_STATUS_COLOR = { light: '#f5f5f7', win98: '#008080', tron: '#02060b' };
     function setTheme(themeName) {
       ensureThemeFont(themeName);
+      // 색이 부드럽게 넘어가도록 잠깐만 전환 효과를 켠다 (움직임 최소 설정이면 CSS에서 무시됨)
+      document.documentElement.classList.add('theme-fading');
+      clearTimeout(window.__themeFadeT);
+      window.__themeFadeT = setTimeout(() => document.documentElement.classList.remove('theme-fading'), 360);
       document.documentElement.setAttribute("data-theme", themeName);
       localStorage.setItem("couple_theme", themeName);
 
@@ -3483,7 +3577,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       document.getElementById("themeModal").classList.add("active");
     }
     function closeThemeModal() {
-      document.getElementById("themeModal").classList.remove("active");
+      closeSheet(document.getElementById("themeModal"));
     }
 
     // 5. 클라우드 영구 동기화
@@ -4187,7 +4281,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
     }
 
     function closePhotoAdjustModal() {
-      document.getElementById('photoAdjustModal').classList.remove('active');
+      closeSheet(document.getElementById('photoAdjustModal'));
     }
 
     async function handleNewPhotoSelected(event) {
@@ -4219,7 +4313,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       } catch (err) {
         console.error('[handleNewPhotoSelected] 대표 사진 저장 실패:', err);
         setSyncStatus("error", "저장 실패");
-        alert('사진 등록 중 오류가 발생했습니다: ' + describeError(err));
+        appAlert('사진 등록 중 오류가 발생했습니다: ' + describeError(err));
       }
     }
 
@@ -4567,8 +4661,8 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       p.end = k; setPeriods(P); renderCalendar(); syncToCloud(null);
       showToast('생리 끝을 기록했어요 (' + (n - cycDayNum(p.start) + 1) + '일간)', '🌙');
     }
-    function cycleDeletePeriod(id) {
-      if (!confirm('이 생리 기록을 지울까요?')) return;
+    async function cycleDeletePeriod(id) {
+      if (!await appConfirm('이 생리 기록을 지울까요?', { title: '기록 삭제', okText: '지우기', danger: true })) return;
       registerLocalAction(); __deletedPeriods.add(id);
       setPeriods(getPeriods().filter(p => p.id !== id)); renderCalendar(); syncToCloud(null);
     }
@@ -4612,7 +4706,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
         sec('📝 메모', '<textarea id="cyLogMemo" class="cy-text" rows="2" maxlength="1000" placeholder="자유롭게 적어요">' + escapeHtml(l.memo || '') + '</textarea>');
       document.getElementById('cycleLogModal').classList.add('active');
     }
-    function closeCycleLog() { document.getElementById('cycleLogModal').classList.remove('active'); }
+    function closeCycleLog() { closeSheet(document.getElementById('cycleLogModal')); }
     function saveCycleLog() {
       const k = __cycLogDate; if (!k) return;
       registerLocalAction();
@@ -4633,10 +4727,10 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       closeCycleLog(); renderCalendar(); syncToCloud(null);
       showToast('몸 기록을 저장했어요.', '📝', 1800);
     }
-    function deleteCycleLog() {
+    async function deleteCycleLog() {
       const k = __cycLogDate; if (!k) return;
       if (!liveLog(k)) { closeCycleLog(); return; }
-      if (!confirm('이 날의 몸 기록을 지울까요?')) return;
+      if (!await appConfirm('이 날의 몸 기록을 지울까요?', { title: '기록 삭제', okText: '지우기', danger: true })) return;
       registerLocalAction();
       const logs = getCycleLogs(); logs[k] = { deleted: true, updatedAt: Date.now() }; setCycleLogs(logs);
       closeCycleLog(); renderCalendar(); syncToCloud(null);
@@ -4657,7 +4751,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
         sec('🔒 이 기기에서만', chk('cySetShow', cycleVisible(), '캘린더에 주기 표시') + chk('cySetHideLove', loveHidden(), '성생활 기록 숨기기'));
       document.getElementById('cycleSettingsModal').classList.add('active');
     }
-    function closeCycleSettings() { document.getElementById('cycleSettingsModal').classList.remove('active'); }
+    function closeCycleSettings() { closeSheet(document.getElementById('cycleSettingsModal')); }
     function saveCycleSettings() {
       registerLocalAction();
       const v = id => document.getElementById(id);
@@ -4772,8 +4866,8 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       ev.title = t; ev.updatedAt = Date.now();
       setCalEvents(list); renderCalendar(); syncToCloud(null);
     }
-    function deleteCalEvent(id) {
-      if (!confirm('이 일정을 삭제할까요?')) return;
+    async function deleteCalEvent(id) {
+      if (!await appConfirm('이 일정을 삭제할까요?', { title: '일정 삭제', okText: '삭제', danger: true })) return;
       registerLocalAction();
       __deletedEvents.add(id);
       setCalEvents(getCalEvents().filter(e => e.id !== id));
@@ -4812,7 +4906,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       document.getElementById("dateModal").classList.add("active");
     }
     function closeDateModal() {
-      document.getElementById("dateModal").classList.remove("active");
+      closeSheet(document.getElementById("dateModal"));
     }
     function saveNewDate() {
       registerLocalAction();
@@ -4877,7 +4971,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
     function tooBigVideo(files) {
       const big = files.find(f => isVideoFile(f) && f.size > VIDEO_MAX_SIZE);
       if (!big) return false;
-      alert(`[${big.name}] 동영상이 ${(big.size / 1048576).toFixed(0)}MB라 올릴 수 없어요 (35MB까지).\n\n아이폰 사진 앱에서 영상을 열고 [편집]으로 길이를 줄인 뒤 다시 올려 주세요.`);
+      appAlert(`[${big.name}] 동영상이 ${(big.size / 1048576).toFixed(0)}MB라 올릴 수 없어요 (35MB까지).\n\n아이폰 사진 앱에서 영상을 열고 [편집]으로 길이를 줄인 뒤 다시 올려 주세요.`);
       return true;
     }
 
@@ -5001,7 +5095,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
         const folderUrl = item.folderUrl || driveAlbumUrl();
 
         return `
-          <div class="memory-card" onclick="openLightbox('${jsId(item.id)}')">
+          <div class="memory-card" style="--mem-d:${Math.min(cardIdx, 7) * 45}ms" onclick="openLightbox('${jsId(item.id)}')">
             <div class="memory-img-wrapper">
               ${coverImg
                 ? `<img class="memory-img" src="${escapeHtml(coverImg)}" alt="${escapeHtml(item.title)}" ${cardIdx < 4 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async" />`
@@ -5079,7 +5173,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       document.getElementById('addMemoryModal').classList.add('active');
     }
     function closeAddMemoryModal() {
-      document.getElementById('addMemoryModal').classList.remove('active');
+      closeSheet(document.getElementById('addMemoryModal'));
     }
 
     // ⚡ 여러 장 업로드를 3개씩 동시에 보낸다 (예전엔 한 장씩 차례로라 10장이면 10배 걸렸다).
@@ -5191,13 +5285,13 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       const dateVal = document.getElementById('memoryDateInput').value;
       const desc = document.getElementById('memoryDescInput').value.trim();
 
-      if (!title) { alert('추억 제목을 입력해 주세요.'); return; }
-      if (!fileInput.files || fileInput.files.length === 0) { alert('사진 또는 동영상 파일을 한 개 이상 선택해 주세요.'); return; }
+      if (!title) { appAlert('추억 제목을 입력해 주세요.'); return; }
+      if (!fileInput.files || fileInput.files.length === 0) { appAlert('사진 또는 동영상 파일을 한 개 이상 선택해 주세요.'); return; }
 
       const selectedFiles = Array.from(fileInput.files);
       if (tooBigVideo(selectedFiles)) return;
       const bigVideo = selectedFiles.find(f => isVideoFile(f) && f.size > VIDEO_WARN_SIZE);
-      if (bigVideo && !confirm(`[${bigVideo.name}] 동영상의 용량이 커서 업로드에 시간이 오래 걸릴 수 있어요. 계속할까요?`)) {
+      if (bigVideo && !await appConfirm(`[${bigVideo.name}] 동영상의 용량이 커서 업로드에 시간이 오래 걸릴 수 있어요. 계속할까요?`, { title: '업로드 계속', okText: '계속' })) {
         return;
       }
 
@@ -5355,7 +5449,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
     }
 
     function closeEditMemoryModal() {
-      document.getElementById('editMemoryModal').classList.remove('active');
+      closeSheet(document.getElementById('editMemoryModal'));
     }
 
     // ✨ 추억 수정 (남긴 파일은 그대로, 삭제된 파일만 정리, 새 파일만 업로드)
@@ -5369,17 +5463,17 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       const desc = document.getElementById('editMemoryDesc').value.trim();
       const fileInput = document.getElementById('editMemoryFileInput');
 
-      if (!title) { alert('추억 제목을 입력해 주세요.'); return; }
+      if (!title) { appAlert('추억 제목을 입력해 주세요.'); return; }
 
       const newlySelectedFiles = fileInput.files ? Array.from(fileInput.files) : [];
       if (editingItemMedia.length === 0 && newlySelectedFiles.length === 0) {
-        alert('최소 1개 이상의 사진/동영상이 등록되어 있어야 합니다.');
+        appAlert('최소 1개 이상의 사진/동영상이 등록되어 있어야 합니다.');
         return;
       }
 
       if (tooBigVideo(newlySelectedFiles)) return;
       const bigVideo = newlySelectedFiles.find(f => isVideoFile(f) && f.size > VIDEO_WARN_SIZE);
-      if (bigVideo && !confirm(`[${bigVideo.name}] 동영상의 용량이 커서 업로드에 시간이 오래 걸릴 수 있어요. 계속할까요?`)) {
+      if (bigVideo && !await appConfirm(`[${bigVideo.name}] 동영상의 용량이 커서 업로드에 시간이 오래 걸릴 수 있어요. 계속할까요?`, { title: '업로드 계속', okText: '계속' })) {
         return;
       }
 
@@ -5503,7 +5597,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       document.getElementById('deleteConfirmModal').classList.add('active');
     }
     function closeDeleteModal() {
-      document.getElementById('deleteConfirmModal').classList.remove('active');
+      closeSheet(document.getElementById('deleteConfirmModal'));
     }
 
     async function confirmDeleteMemory() {
@@ -5956,6 +6050,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
 
     // Esc 키로 닫을 수 있는 모달들 (열려 있는 모달 id → 닫는 함수)
     const ESC_CLOSABLE_MODALS = {
+      appAskSheet: () => __appAskResolve(false),
       lightboxModal: closeLightbox,
       photoAdjustModal: () => closePhotoAdjustModal(),
       addMemoryModal: () => closeAddMemoryModal(),
@@ -6134,10 +6229,10 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       input.value = '';
       showToast('새로운 버킷리스트가 추가되었습니다!', '🎯');
     }
-    function deleteBucket(index) {
+    async function deleteBucket(index) {
       const list0 = getBuckets();
       if (!list0[index]) return;
-      if (!confirm(`"${list0[index].text}" 항목을 삭제할까요?`)) return; // 실수로 ✕를 눌러 지워지는 일 방지
+      if (!await appConfirm(`"${list0[index].text}" 항목을 삭제할까요?`, { title: '버킷 삭제', okText: '삭제', danger: true })) return; // 실수로 ✕를 눌러 지워지는 일 방지
       registerLocalAction();
       const list = getBuckets();
       if (list[index]) __deletedBuckets.add(list[index].text);
@@ -6182,11 +6277,11 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
     }
 
     let __identityForced = false;
-    function openIdentityModal(force) {
+    async function openIdentityModal(force) {
       if (tokenUser()) {
         const other = tokenUser() === 'Him' ? 'Her' : 'Him';
         const names = { Him: '정수', Her: '진하' };
-        if (!confirm('지금은 ' + names[tokenUser()] + '(으)로 로그인돼 있어요. ' + names[other] + '(으)로 쓰려면 잠그고 ' + names[other] + '의 비밀번호로 들어와야 해요. 지금 잠글까요?')) return;
+        if (!await appConfirm('지금은 ' + names[tokenUser()] + '(으)로 로그인돼 있어요. ' + names[other] + '(으)로 쓰려면 잠그고 ' + names[other] + '의 비밀번호로 들어와야 해요. 지금 잠글까요?', { title: '계정 변경', okText: '잠그기' })) return;
         setAuthToken(''); disconnectRealtime();
         showLockScreen('', { user: other });
         return;
@@ -6198,7 +6293,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
     function closeIdentityModal() {
       if (__identityForced && !hasChosenIdentity()) return; // 처음엔 꼭 고르고 넘어가도록
       __identityForced = false;
-      document.getElementById('identityModal').classList.remove('active');
+      closeSheet(document.getElementById('identityModal'));
     }
     function chooseIdentity(sender) {
       const first = !hasChosenIdentity();
@@ -6367,8 +6462,8 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       document.getElementById('btnSaveNote').innerText = '쪽지 남기기';
       document.getElementById('btnCancelEditNote').style.display = 'none';
     }
-    function deleteNote(id) {
-      if (!confirm('이 쪽지를 삭제할까요?')) return;
+    async function deleteNote(id) {
+      if (!await appConfirm('이 쪽지를 삭제할까요?', { title: '쪽지 삭제', okText: '삭제', danger: true })) return;
       registerLocalAction();
       let saved = JSON.parse(localStorage.getItem('couple_notes') || '[]');
       __deletedNotes.add(id);
@@ -6474,19 +6569,22 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
         const sameGroupAsNext = next && next.sender === msg.sender && Math.floor((next.time || 0) / 60000) === Math.floor((msg.time || 0) / 60000);
         // 내가 보낸 메시지인데 상대가 아직 이 시각까지 안 읽았으면 "1" 표시
         const showUnread = isMe && (msg.time || 0) > partnerReadAt;
-        const metaParts = [];
+        // 말풍선 옆(아래 정렬): 안읽음 '1' · 전송 중 / 말풍선 아래: 전송 실패 버튼 · 시간
+        const sideParts = [];
+        const belowParts = [];
         const isFailed = isMe && __failedChatIds.has(msg.id);
         const isSending = isMe && !isFailed && __pendingChatIds.has(msg.id);
-        if (isFailed) metaParts.push(`<button type="button" class="chat-fail-btn" onclick="retryFailedSync()">⚠ 전송 실패 · 다시 보내기</button>`);
-        else if (isSending) metaParts.push('<span class="chat-sending">전송 중</span>');
-        else if (showUnread) metaParts.push('<span class="chat-unread-badge">1</span>');
-        if (!sameGroupAsNext || isFailed) metaParts.push(formatChatTime(d));
+        if (isFailed) belowParts.push(`<button type="button" class="chat-fail-btn" onclick="retryFailedSync()">⚠ 전송 실패 · 다시 보내기</button>`);
+        else if (isSending) sideParts.push('<span class="chat-sending">전송 중</span>');
+        else if (showUnread) sideParts.push('<span class="chat-unread-badge">1</span>');
+        if (!sameGroupAsNext || isFailed) belowParts.push(formatChatTime(d));
         const isNew = i >= prevCount && prevCount > 0;
+        const sideHtml = (isMe && sideParts.length) ? `<div class="chat-side">${sideParts.join(' ')}</div>` : '';
         html += `
           <div class="chat-bubble-row ${isMe ? 'me' : 'them'} ${sameGroupAsNext ? 'grouped' : ''} ${isNew ? 'pop-in' : ''}">
-            <div>
-              <div class="chat-bubble ${senderColorClass}">${escapeHtml(msg.text)}</div>
-              ${metaParts.length ? `<div class="chat-bubble-meta">${metaParts.join(' ')}</div>` : ''}
+            <div class="chat-col">
+              <div class="chat-line">${sideHtml}<div class="chat-bubble ${senderColorClass}">${escapeHtml(msg.text)}</div></div>
+              ${belowParts.length ? `<div class="chat-bubble-meta">${belowParts.join(' ')}</div>` : ''}
             </div>
           </div>
         `;
@@ -6698,7 +6796,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       }).join('');
       document.getElementById('soundModal').classList.add('active');
     }
-    function closeSoundModal() { document.getElementById('soundModal').classList.remove('active'); }
+    function closeSoundModal() { closeSheet(document.getElementById('soundModal')); }
     function chooseSound(k) {
       if (!SOUND_PRESETS[k]) return;
       localStorage.setItem('notif_sound_type', k);
@@ -6940,7 +7038,7 @@ html.tron-boot body { animation:tronBoot 1.4s ease-out both; }
       document.getElementById('layoutModal').classList.add('active');
     }
     function closeLayoutModal() {
-      document.getElementById('layoutModal').classList.remove('active');
+      closeSheet(document.getElementById('layoutModal'));
     }
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeLayoutModal(); });
 
